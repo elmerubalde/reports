@@ -47,8 +47,8 @@
       <div id="map" ref="mapContainer" class="w-full" style="height: 600px;"></div>
     </div>
 
-    <!-- Legend -->
-    <!--div class="mt-4 flex flex-wrap gap-4 text-xs">
+    <!-- Legend
+    <div class="mt-4 flex flex-wrap gap-4 text-xs">
       <div class="flex items-center gap-1">
         <span class="inline-block w-3 h-3 rounded-full" style="background-color: #0000F8;"></span>
         <span class="text-slate-600 dark:text-slate-300">Church Location</span>
@@ -66,17 +66,20 @@
         <span class="text-slate-600 dark:text-slate-300">Attendee</span>
       </div>
     </div>
-  </div-->
+    -->
+  </div>
 </template>
 
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useAuth } from '~/composables/useAuth'
 import { CHURCHGROUPS } from '~/composables/constants'
-// @ts-ignore - HeatLayer is vendored JS
-import { HeatLayer } from '~/utils/heat-layer'
+// NOTE: leaflet (and ~/utils/heat-layer, which imports it) must NOT be
+// imported statically here. Leaflet references `window` at load time, so
+// importing it at the top level crashes Nuxt SSR with
+// "window is not defined" (HTTP 500) when /maps is refreshed directly.
+// They are loaded dynamically in initMap(), which only runs on the client.
 
 interface IChurchGroup {
   id: number
@@ -95,7 +98,8 @@ interface IPersonLocation {
 
 const auth = useAuth()
 const mapContainer = ref<HTMLElement | null>(null)
-let map: L.Map | null = null
+let L: any = null
+let map: any = null
 let heatmap: any = null
 
 const TORONTO_CHURCHGROUP_ID = 1
@@ -103,7 +107,7 @@ const TORONTO_LAT_LONG: [number, number] = [43.6532, -79.3832]
 
 const churchGroups = ref<IChurchGroup[]>([])
 const people = ref<IPersonLocation[]>([])
-const markers: { marker: L.Marker; catId: number }[] = []
+const markers: { marker: any; catId: number }[] = []
 
 const selectedChurchGroupId = ref(0)
 const showPersonMarkers = ref(false)
@@ -139,8 +143,15 @@ const resolveHomeLatLong = (): [number, number] => {
   return [...TORONTO_LAT_LONG]
 }
 
-const initMap = () => {
+const initMap = async () => {
   if (!mapContainer.value) return
+
+  // Client-only dynamic import: leaflet touches `window` at load time and
+  // would crash SSR ("window is not defined") if imported statically.
+  const leaflet: any = await import('leaflet')
+  L = leaflet.default || leaflet
+  // @ts-ignore - HeatLayer is vendored JS
+  const { HeatLayer } = await import('~/utils/heat-layer')
 
   const center = resolveHomeLatLong()
   map = L.map(mapContainer.value, {
@@ -297,6 +308,7 @@ const setChurchMarkers = () => {
 }
 
 const setMarker = (lat: number, lng: number, name: string, categoryId: number) => {
+  if (!L) return // leaflet not loaded yet (dynamic import in initMap)
   let color = '#0000FF'
   let sizeScale = 1
   const pinSvg = 'm 12,2.4000002 c -2.7802903,0 -5.9650002,1.5099999 -5.9650002,5.8299998 0,1.74375 1.1549213,3.264465 2.3551945,4.025812 1.2002732,0.761348 2.4458987,0.763328 2.6273057,2.474813 L 12,24 12.9825,14.68 c 0.179732,-1.704939 1.425357,-1.665423 2.626049,-2.424188 C 16.809241,11.497047 17.965,9.94 17.965,8.23 17.965,3.9100001 14.78029,2.4000002 12,2.4000002 Z'
@@ -337,7 +349,7 @@ onMounted(async () => {
   }
 
   await loadChurchGroups()
-  initMap()
+  await initMap()
   await loadPeople()
 
   // Set default selected church to user's church if not pastor
