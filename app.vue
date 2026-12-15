@@ -26,6 +26,13 @@
       >
         {{ 'Reports' }}
       </button>
+      <button v-if="isLoggedIn"
+        type="button"
+        @click="navMaps"
+        class="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+      >
+        {{ 'Maps' }}
+      </button>
       <button v-if="!isLoggedIn"
         type="button"
         @click="navLogin"
@@ -82,8 +89,12 @@ const navLogin = async () => {
   await router.push("/login");
 }
 
-const navReports = async () => {   
+const navReports = async () => {
   await router.push("/reports");
+}
+
+const navMaps = async () => {
+  await router.push("/maps");
 }
 
 onMounted(() => {
