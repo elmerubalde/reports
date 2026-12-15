@@ -206,13 +206,11 @@ const loadPeople = async () => {
 
     const url = `/api/people/locations/${churchId}`
     const resp: any = await auth.apiFetch(url)
-
+    people.value = []
     if (Array.isArray(resp)) {
       people.value = Array.isArray(resp[0]) ? resp[0] : resp
     } else if (resp && Array.isArray(resp.people)) {
       people.value = resp.people
-    } else {
-      people.value = []
     }
 
     setPeopleMarkers()
