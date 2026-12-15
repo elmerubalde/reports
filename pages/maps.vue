@@ -48,7 +48,7 @@
     </div>
 
     <!-- Legend -->
-    <div class="mt-4 flex flex-wrap gap-4 text-xs">
+    <!--div class="mt-4 flex flex-wrap gap-4 text-xs">
       <div class="flex items-center gap-1">
         <span class="inline-block w-3 h-3 rounded-full" style="background-color: #0000F8;"></span>
         <span class="text-slate-600 dark:text-slate-300">Church Location</span>
@@ -66,7 +66,7 @@
         <span class="text-slate-600 dark:text-slate-300">Attendee</span>
       </div>
     </div>
-  </div>
+  </div-->
 </template>
 
 <script lang="ts" setup>
@@ -149,9 +149,15 @@ const initMap = () => {
     scrollWheelZoom: true,
   })
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  // CARTO basemaps (rendered from OpenStreetMap data). The OSM tile server
+  // at tile.openstreetmap.org is for low-volume/community use only and
+  // blocks apps that don't follow its tile usage policy
+  // (https://operations.osmfoundation.org/policies/tiles/),
+  // so production apps should use a CDN provider like CARTO instead.
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    subdomains: 'abcd',
+    maxZoom: 20,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>'
   }).addTo(map)
 
   setChurchMarkers()
@@ -196,7 +202,21 @@ const loadChurchGroups = async () => {
   }
 }
 
+const clearPeopleMarkers = () => {
+  for (let i = markers.length - 1; i >= 0; i--) {
+    if (markers[i].catId > 0) {
+      if (map) {
+        map.removeLayer(markers[i].marker)
+      }
+      markers.splice(i, 1)
+    }
+  }
+}
+
 const loadPeople = async () => {
+  // Church group changed: drop the previous group's people markers first
+  // (also covers the error path below, where no new markers are set).
+  clearPeopleMarkers()
   loading.value = true
   errorMessage.value = ''
   try {
@@ -258,6 +278,7 @@ const toggleHeatMap = () => {
 }
 
 const setPeopleMarkers = () => {
+  clearPeopleMarkers()
   if (!Array.isArray(people.value)) return
   people.value.forEach(item => {
     if (item.lat && item.lng) {
