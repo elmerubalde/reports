@@ -224,6 +224,18 @@ const clearPeopleMarkers = () => {
   }
 }
 
+const recenterOnChurch = (churchId: number) => {
+  if (!map) return
+  const church = churchGroups.value.find(cg => cg.id === churchId)
+  if (church?.lat && church?.lng) {
+    // Keep the user's zoom unless they're zoomed further out than street/
+    // neighbourhood level, in which case zoom in to at least 11.
+    map.setView([church.lat, church.lng], Math.max(map.getZoom(), 11), { animate: true })
+  }
+  // churchId 0 (ECO / all churches) or a church without lat/lng: leave the
+  // current view unchanged.
+}
+
 const loadPeople = async () => {
   // Church group changed: drop the previous group's people markers first
   // (also covers the error path below, where no new markers are set).
@@ -234,6 +246,8 @@ const loadPeople = async () => {
     const churchId = isPastor.value && selectedChurchGroupId.value === 0
       ? 0
       : (selectedChurchGroupId.value || auth.churchGroupId.value || 0)
+
+    recenterOnChurch(churchId)
 
     const url = `/api/people/locations/${churchId}`
     const resp: any = await auth.apiFetch(url)
