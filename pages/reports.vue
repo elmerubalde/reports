@@ -321,7 +321,7 @@ function getChurchTotal(churchName: string, date: string): string {
   const record = data_prayer_bychurch.value?.find(item => item.churchName === churchName && item.DateAt === date);
   if (!record) return '';
   const total = record.Total ?? 0;
-  return total !== 0 ? String(total) : '';
+  return total !== 0 ? Math.ceil(total).toString() : '';
 }
 
 function getChurchMonthTotal(churchName: string, month: string): string {
@@ -333,7 +333,7 @@ function getChurchMonthTotal(churchName: string, month: string): string {
   if (records.length === 0) return '';
   const sum = records.reduce((total, record) => total + Number(record.Total ?? 0), 0);
   const avg = sum / records.length;
-  return avg !== 0 ? avg.toFixed(2) : '';
+  return avg !== 0 ? Math.ceil(avg).toString() : '';
 }
 
 type MonthlyAverageRecord = {
@@ -378,7 +378,7 @@ function getPivotValue(category: string, date: string): string {
   const record = data_prayer.value?.find(item => item.DateAt === date);
   if (!record) return '';
   const val = record[category];
-  return val !== undefined && val !== 0 ? String(val) : '';
+  return val !== undefined && val !== 0 ? Math.ceil(val).toString() : '';
 }
 
 /**
@@ -388,7 +388,7 @@ function getMonthlyAvg(category: string, month: string): string {
   const rec = monthlyAvg.value.find(m => m.month === month);
   if (!rec) return '';
   const val = (rec as Record<string, unknown>)[category] as number | undefined;
-  return val !== undefined && val !== 0 ? val.toFixed(2) : '';
+  return val !== undefined && val !== 0 ? Math.ceil(val).toString() : '';
 }
 
 const copied = ref(false);
