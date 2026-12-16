@@ -72,6 +72,7 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import 'leaflet/dist/leaflet.css'
 import { useAuth } from '~/composables/useAuth'
 import { CHURCHGROUPS } from '~/composables/constants'
@@ -97,6 +98,7 @@ interface IPersonLocation {
 }
 
 const auth = useAuth()
+const route = useRoute()
 const mapContainer = ref<HTMLElement | null>(null)
 let L: any = null
 let map: any = null
@@ -359,7 +361,7 @@ const setMarker = (lat: number, lng: number, name: string, categoryId: number) =
 
 onMounted(async () => {
   if (!auth.isLoggedIn.value) {
-    return navigateTo('/login')
+    return navigateTo({ path: '/login', query: { redirect: route.fullPath } })
   }
 
   await loadChurchGroups()

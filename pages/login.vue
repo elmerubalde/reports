@@ -31,7 +31,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useRuntimeConfig } from "nuxt/app";
 import { useAuth } from "../composables/useAuth";
 
@@ -42,6 +42,22 @@ declare global {
 }
 
 const auth = useAuth();
+const route = useRoute();
+
+// After signing in, return to the URL the user originally tried to open
+// (set by middleware/auth.global.ts / app.vue), falling back to /dashboard.
+const redirectAfterLogin = async () => {
+  const redirect = route.query.redirect;
+  const target =
+    typeof redirect === 'string' &&
+    redirect.startsWith('/') &&
+    !redirect.startsWith('//') &&
+    !redirect.startsWith('/login')
+      ? redirect
+      : '/dashboard';
+  await router.push(target);
+};
+
 const username = ref("");
 const password = ref("");
 const error = ref("");
@@ -54,7 +70,7 @@ const submit = async () => {
 
   try {
     await auth.signIn(username.value.trim(), password.value);
-    await router.push("/dashboard");
+    await redirectAfterLogin();
   } catch (err) {
     if (err instanceof Error) {
       error.value = err.message;
@@ -138,7 +154,7 @@ const handleCredentialResponse = async (response: any) => {
   console.log(response)
   try {
     await auth.signInWithGoogle(response.credential);
-    await router.push("/dashboard");
+    await redirectAfterLogin();
   } catch (err) {
     if (err instanceof Error) {
       error.value = err.message;

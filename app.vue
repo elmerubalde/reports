@@ -99,10 +99,23 @@ const navMaps = async () => {
 
 onMounted(() => {
   theme.value = localStorage.getItem('theme') || 'light';
-  if(isLoggedIn.value) {
-    router.push("/dashboard"); 
-  } else { 
-    router.push("/login");
+  // Direct load / browser refresh of a URL (SSR can't read the token from
+  // localStorage, so this complements middleware/auth.global.ts which
+  // guards client-side navigations):
+  // - not logged in: go to /login, remembering the intended URL
+  // - logged in: stay on the current URL; only bounce / and /login to the
+  //   dashboard (or the post-login redirect target)
+  const route = router.currentRoute.value;
+  if (!isLoggedIn.value) {
+    if (route.path !== '/login') {
+      router.replace({ path: '/login', query: { redirect: route.fullPath } });
+    }
+  } else if (route.path === '/login' || route.path === '/') {
+    const redirect = route.query.redirect;
+    const target = typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.startsWith('/login')
+      ? redirect
+      : '/dashboard';
+    router.replace(target);
   }
 });
 
