@@ -165,7 +165,7 @@ const initMap = async () => {
   // blocks apps that don't follow its tile usage policy
   // (https://operations.osmfoundation.org/policies/tiles/),
   // so production apps should use a CDN provider like CARTO instead.
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5qxc_1_e37d3b93f001bef320b9c976', {
     subdomains: 'abcd',
     maxZoom: 20,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>'
