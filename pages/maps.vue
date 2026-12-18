@@ -245,7 +245,11 @@ const loadPeople = async () => {
   loading.value = true
   errorMessage.value = ''
   try {
-    const churchId = isPastor.value && selectedChurchGroupId.value === 0
+    // When the dropdown value is 0 (ECO / all churches), always use 0
+    // as the churchgroupid so the API returns all datapoints regardless of
+    // the user's role. Otherwise fall back to the selected group or the
+    // user's assigned church group.
+    const churchId = selectedChurchGroupId.value === 0
       ? 0
       : (selectedChurchGroupId.value || auth.churchGroupId.value || 0)
 
@@ -326,34 +330,46 @@ const setChurchMarkers = () => {
 const setMarker = (lat: number, lng: number, name: string, categoryId: number) => {
   if (!L) return // leaflet not loaded yet (dynamic import in initMap)
   let color = '#0000FF'
-  let sizeScale = 1
-  const pinSvg = 'm 12,2.4000002 c -2.7802903,0 -5.9650002,1.5099999 -5.9650002,5.8299998 0,1.74375 1.1549213,3.264465 2.3551945,4.025812 1.2002732,0.761348 2.4458987,0.763328 2.6273057,2.474813 L 12,24 12.9825,14.68 c 0.179732,-1.704939 1.425357,-1.665423 2.626049,-2.424188 C 16.809241,11.497047 17.965,9.94 17.965,8.23 17.965,3.9100001 14.78029,2.4000002 12,2.4000002 Z'
 
+  // Category 0 = church: pin SVG marker (existing style)
   if (categoryId === 0) {
     color = '#0000F8'
-    sizeScale = 2
-  } else {
-    switch (categoryId) {
-      case 1: color = '#00FF00'; break
-      case 2: color = '#00FF00'; break
-      case 3: color = '#00FF00'; break
-      case 4: color = '#F8F800'; break
-      case 5: color = '#F8F800'; break
-      case 6: color = '#F800F8'; break
-      case 7: color = '#F800F8'; break
-      case 8: color = '#111111'; break
-      default: color = '#0000FF'; break
-    }
+    const pinSvg = 'm 12,2.4000002 c -2.7802903,0 -5.9650002,1.5099999 -5.9650002,5.8299998 0,1.74375 1.1549213,3.264465 2.3551945,4.025812 1.2002732,0.761348 2.4458987,0.763328 2.6273057,2.474813 L 12,24 12.9825,14.68 c 0.179732,-1.704939 1.425357,-1.665423 2.626049,-2.424188 C 16.809241,11.497047 17.965,9.94 17.965,8.23 17.965,3.9100001 14.78029,2.4000002 12,2.4000002 Z'
+    const sizeScale = 2
+    const iconSize = Math.round(24 * sizeScale)
+    const marker = L.marker([lat, lng], {
+      icon: L.divIcon({
+        className: '',
+        html: `<svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}"><path d="${pinSvg}" fill="${color}" fill-opacity="0.6" stroke="${color}"/></svg>`,
+        iconSize: [iconSize, iconSize],
+        iconAnchor: [13 * sizeScale, 20 * sizeScale],
+      })
+    }).bindTooltip(name)
+
+    markers.push({ marker, catId: categoryId })
+    return
   }
 
-  const iconSize = Math.round(24 * sizeScale)
-  const marker = L.marker([lat, lng], {
-    icon: L.divIcon({
-      className: '',
-      html: `<svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}"><path d="${pinSvg}" fill="${color}" fill-opacity="0.6" stroke="${color}"/></svg>`,
-      iconSize: [iconSize, iconSize],
-      iconAnchor: [13 * sizeScale, 20 * sizeScale],
-    })
+  // Category > 0 = person: circle marker colored by category
+  switch (categoryId) {
+    case 1: color = '#0000FF'; break // Member (CAT 1-3) - blue
+    case 2: color = '#0000FF'; break
+    case 3: color = '#0000FF'; break
+    case 4: color = '#F8F800'; break // Visitor/Guest (CAT 4-5)
+    case 5: color = '#F8F800'; break
+    case 6: color = '#F800F8'; break // Attendee (CAT 6-7)
+    case 7: color = '#F800F8'; break
+    case 8: color = '#111111'; break // Delisted (CAT 8)
+    default: color = '#0000FF'; break
+  }
+
+  const marker = L.circleMarker([lat, lng], {
+    radius: 6,
+    color: color,
+    weight: 1,
+    opacity: 0.9,
+    fillColor: color,
+    fillOpacity: 0.7
   }).bindTooltip(name)
 
   markers.push({ marker, catId: categoryId })
