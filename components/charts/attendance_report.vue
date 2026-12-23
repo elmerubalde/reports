@@ -1,11 +1,34 @@
 <template>
   <div class="spinner" v-if="loading"></div>
   <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-    <h2 class="text-lg font-semibold text-slate-900 mb-4">{{ title }}</h2>
+    <h2 class="text-lg font-semibold text-slate-900 mb-4">{{ displayTitle }}</h2>
 
     <div class="flex gap-6 text-sm text-slate-700 mb-4">
-      <span><strong>Latest Week:</strong> {{ latestDate }}</span>
-      <span><strong>Total Gathering:</strong> {{ latestTotal }}</span>
+      <template v-if="viewMode === 'weekly'">
+        <span><strong>Latest Week:</strong> {{ latestDate }}</span>
+        <span><strong>Total Gathering:</strong> {{ latestTotal }}</span>
+      </template>
+      <template v-else>
+        <span><strong>Latest Month:</strong> {{ latestMonth }}</span>
+        <span><strong>Monthly Avg Total:</strong> {{ latestMonthAvgTotal }}</span>
+      </template>
+    </div>
+
+    <!-- Weekly / Monthly Average view toggle -->
+    <div class="flex gap-2 mb-6">
+      <button
+        v-for="view in viewOptions"
+        :key="view.value"
+        :class="[
+          'px-3 py-1.5 rounded text-sm font-medium border transition-colors',
+          viewMode === view.value
+            ? 'bg-slate-900 text-white border-slate-900'
+            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+        ]"
+        @click="viewMode = view.value"
+      >
+        {{ view.label }}
+      </button>
     </div>
 
     <div class="relative h-72" v-if="chartData.datasets && chartData.datasets.length > 0">
@@ -98,21 +121,61 @@ const props = defineProps({
 const isPanelOpen = ref(false)
 const togglePanel = () => { isPanelOpen.value = !isPanelOpen.value }
 
+const viewOptions = [
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly average' }
+]
+const viewMode = ref('weekly')
+
+const displayTitle = computed(() => {
+  if (viewMode.value === 'monthly') {
+    return (props.title || '').replace(/Weekly/i, 'Monthly Avg') || 'Monthly Average Attendance'
+  }
+  return props.title || 'Weekly Attendance'
+})
+
 const chartData = computed(() => {
   const raw = props.srcData as any[]
   if (!raw || raw.length === 0) return { labels: [], datasets: [] }
 
-  const sorted = [...raw].sort((a, b) => String(a.DateAt).localeCompare(String(b.DateAt)))
-  const labels = sorted.map(item => item.DateAt)
-  const categoryKeys = Object.keys(sorted[0]).filter(k => !EXCLUDED_KEYS.has(k))
+  if (viewMode.value === 'weekly') {
+    const sorted = [...raw].sort((a, b) => String(a.DateAt).localeCompare(String(b.DateAt)))
+    const labels = sorted.map(item => item.DateAt)
+    const categoryKeys = Object.keys(sorted[0]).filter(k => !EXCLUDED_KEYS.has(k))
+
+    const datasets = categoryKeys.map((key, i) => ({
+      label: key,
+      backgroundColor: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
+      data: sorted.map(item => Number(item[key]) || 0)
+    }))
+
+    return { labels, datasets }
+  }
+
+  // Monthly average: group by month, compute average per category.
+  // DateAt is "YYYY-MM-DD"; slice the month prefix instead of parsing a Date
+  // to avoid UTC/timezone shifts misassigning month-boundary weeks.
+  const groups: Record<string, any[]> = {}
+  raw.forEach(item => {
+    const monthKey = String(item.DateAt).substring(0, 7)
+    if (!groups[monthKey]) groups[monthKey] = []
+    groups[monthKey].push(item)
+  })
+
+  const sortedMonths = Object.keys(groups).sort()
+  const categoryKeys = Object.keys(raw[0]).filter(k => !EXCLUDED_KEYS.has(k))
 
   const datasets = categoryKeys.map((key, i) => ({
     label: key,
     backgroundColor: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
-    data: sorted.map(item => Number(item[key]) || 0)
+    data: sortedMonths.map(month => {
+      const items = groups[month]
+      const sum = items.reduce((acc, item) => acc + Number(item[key] ?? 0), 0)
+      return sum / items.length
+    })
   }))
 
-  return { labels, datasets }
+  return { labels: sortedMonths, datasets }
 })
 
 const latestDate = computed(() => {
@@ -126,6 +189,30 @@ const latestTotal = computed(() => {
   if (!raw || raw.length === 0) return 0
   const latest = [...raw].sort((a, b) => String(b.DateAt).localeCompare(String(a.DateAt)))[0]
   return latest.Total ?? 0
+})
+
+const latestMonth = computed(() => {
+  const raw = props.srcData as any[]
+  if (!raw || raw.length === 0) return '—'
+  const monthSet = new Set(raw.map(item => String(item.DateAt).substring(0, 7)))
+  if (monthSet.size === 0) return '—'
+  return [...monthSet].sort().pop() || '—'
+})
+
+const latestMonthAvgTotal = computed(() => {
+  const raw = props.srcData as any[]
+  if (!raw || raw.length === 0) return 0
+  const groups: Record<string, any[]> = {}
+  raw.forEach(item => {
+    const monthKey = String(item.DateAt).substring(0, 7)
+    if (!groups[monthKey]) groups[monthKey] = []
+    groups[monthKey].push(item)
+  })
+  const sortedMonths = Object.keys(groups).sort().reverse()
+  if (sortedMonths.length === 0) return 0
+  const lastMonthItems = groups[sortedMonths[0]]
+  const sum = lastMonthItems.reduce((acc, item) => acc + Number(item.Total ?? 0), 0)
+  return Math.round(sum / lastMonthItems.length)
 })
 
 const options = {
